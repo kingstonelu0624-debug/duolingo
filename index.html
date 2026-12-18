@@ -41,4 +41,40 @@ function drawMonster(m){const pulse=1+Math.sin(time*3+m.phase)*.06;ctx.save();ct
 function loop(now){const dt=Math.min(.033,(now-last)/1000);last=now;time+=dt;for(const q of particles){q.life-=dt;q.x+=q.vx*dt;q.y+=q.vy*dt}particles=particles.filter(q=>q.life>0);for(const f of floaters){f.life-=dt;f.y-=dt*28}floaters=floaters.filter(f=>f.life>0);drawScene();raf=requestAnimationFrame(loop)}
 resize();reset();last=performance.now();raf=requestAnimationFrame(loop);canvas.addEventListener('click',e=>{const rect=canvas.getBoundingClientRect(),mx=e.clientX-rect.left,my=e.clientY-rect.top;monsters.forEach((m,i)=>{if(m.alive&&Math.hypot(mx-m.x,my-m.y)<70)focusMonster(i)})});
 </script>
+<style>
+  .cmd[data-action="surge"]{border-color:rgba(255,156,156,.5);background:rgba(69,31,35,.8)}
+  .cmd[data-action="surge"] kbd{color:var(--rose)}
+  .cmd[data-action="surge"]:hover:not(:disabled){border-color:var(--rose);background:rgba(105,44,48,.9)}
+</style>
+<script>
+  const surge=document.createElement('button');surge.className='cmd';surge.dataset.action='surge';surge.innerHTML='<kbd>05</kbd><strong>Surge</strong><small>2 focus / risky</small>';document.querySelector('.commands').appendChild(surge);surge.onclick=()=>act('surge');
+  let combo=0,lastAction='';
+  const funReset=reset;
+  reset=function(){combo=0;lastAction='';funReset();};
+  const cleanDamage=damage;
+  damage=function(enemy,n,word){
+    const crit=Math.random()<.2, chain=combo>=2?Math.min(combo*3,15):0, total=n+(crit?Math.ceil(n*.55):0)+chain;
+    cleanDamage(enemy,total,crit?'CRITICAL '+word:word);
+    if(crit){burst(enemy.x,enemy.y,'#ffd27d',18);say('A perfect hit breaks the rhythm.');}
+  };
+  const cleanAct=act;
+  act=function(kind){
+    if(kind==='surge'){
+      if(game!=='player')return;const enemy=monsters[target];if(!enemy||!enemy.alive)return;
+      if(hero.mana<2){say('Surge needs 2 focus.');return}
+      hero.mana-=2;lastAction='surge';
+      if(Math.random()<.72){combo++;damage(enemy,38+combo*4,'surge');say('You gamble on the opening.');}
+      else{combo=0;hero.hp=Math.max(1,hero.hp-14);floatText(hero.x,hero.y-52,'BACKLASH','#ff9c9c');say('The surge snaps back.');}
+      updateUI();if(monsters.every(m=>!m.alive)){win();return}game='enemy';roundState.textContent='creatures answer';turnNote.textContent='the hollow takes its turn';setTimeout(enemyTurn,520);return;
+    }
+    const previous=hero.hp;cleanAct(kind);
+    if(game==='enemy'){
+      if(kind==='strike'||kind==='spell'){combo++;lastAction=kind}else if(kind==='guard'||kind==='mend'){combo=0;lastAction=kind}
+    }
+    updateUI();
+  };
+  const funUI=updateUI;
+  updateUI=function(){funUI();surge.disabled=game!=='player'||hero.mana<2; if(game==='player'&&combo>0)turnNote.textContent='momentum x'+combo+' // next hit empowered';};
+  updateUI();
+</script>
 </body></html>
